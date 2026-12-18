@@ -1,0 +1,39 @@
+{
+  "cell_size_mm": 10.0,
+  "vox_per_cell": 24,
+  "voxel_mm": 0.4166666666666667,
+  "Es_MPa": 2000.0,
+  "nu": 0.35,
+  "bc": "bonded",
+  "applied_strain": 0.01,
+  "relative_density": 0.12022753804922104,
+  "dofs": 429564,
+  "reaction_force_N": 192.8842863777512,
+  "mean_stress_MPa": 0.2143158737530569,
+  "E_eff_MPa": 21.43158737530569,
+  "E_eff_over_Es": 0.010715793687652844,
+  "layer_strain": {
+    "bottom": 0.008833122388709744,
+    "middle": 0.019375586117386896,
+    "top": 0.0017912915054921208
+  },
+  "layer_types": {
+    "0": [
+      "fcc",
+      "octet"
+    ],
+    "1": [
+      "bcc",
+      "bccz",
+      "gyroid"
+    ],
+    "2": [
+      "gyroid",
+      "tpmsD"
+    ]
+  },
+  "vm_p99_MPa_in_solid": 20.089024772347717,
+  "loose_solid_dropped_volfrac": 8.372449417009602e-07,
+  "solver_iterations": 80,
+  "runtime_s": 47.0
+}

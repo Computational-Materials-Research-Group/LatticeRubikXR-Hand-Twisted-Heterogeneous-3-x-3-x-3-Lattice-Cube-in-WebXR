@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Lattice Rubik — Heterogeneous 3×3×3 Unit-Cell Cube (WebXR)</title>
+<style>
+  :root{ --bg:#0b0e14; --panel:rgba(16,20,28,.92); --line:#232c3a; --ink:#e8e6df; --dim:#8a93a3; --acc:#d6964f; }
+  *{ box-sizing:border-box; margin:0; padding:0; }
+  html,body{ height:100%; overflow:hidden; background:var(--bg); color:var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  canvas{ display:block; }
+  #panel{ position:absolute; top:12px; left:12px; width:300px; max-height:calc(100% - 90px); overflow:auto;
+    background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px; font-size:13px; }
+  h1{ font-size:15px; font-weight:650; letter-spacing:.01em; }
+  .sub{ color:var(--dim); font-size:11.5px; margin:3px 0 10px; line-height:1.35; }
+  .sec{ margin-top:12px; }
+  .lbl{ font-size:10.5px; letter-spacing:.12em; text-transform:uppercase; color:var(--dim); margin-bottom:6px; }
+  .grid{ display:grid; grid-template-columns:1fr 1fr; gap:5px; }
+  button, select, input[type=number]{ font:inherit; color:var(--ink); background:#18202c; border:1px solid var(--line);
+    border-radius:7px; padding:6px 8px; cursor:pointer; }
+  button:hover{ border-color:#3a4658; }
+  button.on{ border-color:var(--acc); box-shadow:0 0 0 1px var(--acc) inset; }
+  .tbtn{ display:flex; align-items:center; gap:7px; text-align:left; }
+  .sw{ width:12px; height:12px; border-radius:3px; flex:none; }
+  .row{ display:flex; gap:5px; flex-wrap:wrap; }
+  .row > *{ flex:1; }
+  input[type=range]{ width:100%; accent-color:var(--acc); }
+  .kv{ display:flex; justify-content:space-between; color:var(--dim); font-size:11.5px; }
+  #stats{ color:var(--dim); font-size:11.5px; line-height:1.5; }
+  #help{ position:absolute; right:12px; top:12px; width:270px; background:var(--panel); border:1px solid var(--line);
+    border-radius:12px; padding:12px 14px; font-size:12px; color:var(--dim); line-height:1.5; }
+  #help b{ color:var(--ink); font-weight:600; }
+  #help h2{ font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--acc); margin:6px 0 3px; }
+  #toggleHelp{ position:absolute; right:12px; bottom:84px; }
+  @media (max-width:760px){ #help{ display:none; } #panel{ width:250px; } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="panel">
+  <h1>Lattice Rubik 3×3×3</h1>
+  <div class="sub">Heterogeneous lattice built from 27 unit cells. Twist layers like a Rubik's cube, paint cells with different unit-cell types, export the arrangement.</div>
+
+  <div class="sec">
+    <div class="lbl">Tool</div>
+    <div class="row"><button id="toolTwist" class="on">⟳ Twist layers</button></div>
+  </div>
+  <div class="sec">
+    <div class="lbl">Paint unit cell (click a cell)</div>
+    <div class="grid" id="typeGrid"></div>
+  </div>
+
+  <div class="sec">
+    <div class="lbl">Layout presets</div>
+    <div class="row">
+      <select id="preset">
+        <option value="graded">Graded: dense → sparse (bottom→top)</option>
+        <option value="coreshell">Core–shell (octet shell, gyroid core)</option>
+        <option value="checker">Checker (BCC / gyroid)</option>
+        <option value="sandwich">Sandwich (TPMS skins, BCC core)</option>
+        <option value="uniform">Uniform (current paint type)</option>
+        <option value="random">Random</option>
+      </select>
+    </div>
+    <div class="row" style="margin-top:5px"><button id="applyPreset">Apply preset</button></div>
+  </div>
+
+  <div class="sec">
+    <div class="lbl">Cube</div>
+    <div class="row"><button id="shuffle">Shuffle</button><button id="undo">Undo</button><button id="solve">Solve</button><button id="reset">Reset</button></div>
+  </div>
+
+  <div class="sec">
+    <div class="kv"><span>Explode (see the inside)</span><span id="explodeV">0.00</span></div>
+    <input type="range" id="explode" min="0" max="1" step="0.01" value="0">
+    <div class="kv" style="margin-top:6px"><span>Relative density / thickness</span><span id="thickV">1.00</span></div>
+    <input type="range" id="thick" min="0.5" max="1.6" step="0.05" value="1">
+  </div>
+
+  <div class="sec">
+    <div class="lbl">Export</div>
+    <div class="row"><span style="flex:2;align-self:center;color:var(--dim)">Cell size (mm)</span><input type="number" id="cellmm" value="10" min="1" step="1" style="flex:1"></div>
+    <div class="row" style="margin-top:5px"><button id="expSTL">STL (mesh)</button><button id="expJSON">JSON (layout)</button></div>
+  </div>
+
+  <div class="sec"><div class="lbl">Composition</div><div id="stats"></div></div>
+</div>
+
+<div id="help">
+  <h2>Desktop</h2>
+  <b>Drag on a cell face</b> → twist that layer.<br>
+  <b>Drag empty space</b> → orbit · <b>wheel</b> → zoom.<br>
+  Pick a unit cell type, then <b>click a cell</b> to paint it.<br>
+  Use <b>Explode</b> to reach the hidden centre cell.
+  <h2>Meta Quest (hands)</h2>
+  Press <b>ENTER VR</b> (full immersive studio) or <b>START AR</b> (passthrough).<br>
+  <b>Pinch on the cube &amp; drag</b> → twist a layer.<br>
+  <b>Pinch just outside the cube</b> → grab, move &amp; rotate it.<br>
+  <b>Pinch with both hands</b> outside → scale.<br>
+  <b>Pinch a tile</b> on the floating palette → choose a unit cell, then pinch cells to paint. Pick <b>Twist</b> to go back to twisting.
+</div>
+<button id="toggleHelp">?</button>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { STLExporter } from 'three/addons/exporters/STLExporter.js';
+
+/* =====================================================================
+   1. UNIT CELL LIBRARY  (all cells live in [-0.5, 0.5]^3)
+   ===================================================================== */
+const V = (x,y,z)=>new THREE.Vector3(x,y,z);
+const CORNERS = []; for (const x of [-.5,.5]) for (const y of [-.5,.5]) for (const z of [-.5,.5]) CORNERS.push(V(x,y,z));
+const FACEC = [V(.5,0,0),V(-.5,0,0),V(0,.5,0),V(0,-.5,0),V(0,0,.5),V(0,0,-.5)];
+const nDiff = (a,b)=>(a.x!==b.x)+(a.y!==b.y)+(a.z!==b.z);
+function cornerPairs(test){ const p=[]; for(let i=0;i<8;i++) for(let j=i+1;j<8;j++) if(test(CORNERS[i],CORNERS[j])) p.push([CORNERS[i],CORNERS[j]]); return p; }
+
+const STRUTS = {
+  sc:    ()=>cornerPairs((a,b)=>nDiff(a,b)===1),
+  bcc:   ()=>CORNERS.map(c=>[c,V(0,0,0)]),
+  bccz:  ()=>[...CORNERS.map(c=>[c,V(0,0,0)]), ...cornerPairs((a,b)=>nDiff(a,b)===1 && a.y!==b.y)],
+  fcc:   ()=>cornerPairs((a,b)=>nDiff(a,b)===2),
+  octet: ()=>{ const p=cornerPairs((a,b)=>nDiff(a,b)===2);
+                for(let i=0;i<6;i++) for(let j=i+1;j<6;j++) if(Math.abs(FACEC[i].dot(FACEC[j]))<1e-9) p.push([FACEC[i],FACEC[j]]);
+                return p; },
+  diamond: ()=>{ const p=[]; const tet=[[.25,.25,.25],[.25,.75,.75],[.75,.25,.75],[.75,.75,.25]];
+                for (const t of tet) for (const sx of [-1,1]) for (const sy of [-1,1]) for (const sz of [-1,1]){
+                  if (((sx<0)+(sy<0)+(sz<0))%2===1)
+                    p.push([V(t[0]-.5,t[1]-.5,t[2]-.5), V(t[0]+.25*sx-.5, t[1]+.25*sy-.5, t[2]+.25*sz-.5)]);
+                } return p; },
+};
+
+const TAU = Math.PI*2;
+const gyr=(x,y,z)=>{ const X=TAU*x,Y=TAU*y,Z=TAU*z; return Math.sin(X)*Math.cos(Y)+Math.sin(Y)*Math.cos(Z)+Math.sin(Z)*Math.cos(X); };
+const spP=(x,y,z)=>Math.cos(TAU*x)+Math.cos(TAU*y)+Math.cos(TAU*z);
+const dia=(x,y,z)=>{ const X=TAU*x,Y=TAU*y,Z=TAU*z, sx=Math.sin(X),sy=Math.sin(Y),sz=Math.sin(Z),cx=Math.cos(X),cy=Math.cos(Y),cz=Math.cos(Z);
+  return sx*sy*sz+sx*cy*cz+cx*sy*cz+cx*cy*sz; };
+// Each TPMS returns a list of smooth fields g (surface g=0, solid g<0, grad g points out of the solid).
+// Sheets are meshed as two separate offset surfaces (f=+t and f=-t) so thin walls never alias into holes.
+const sheet=(f,t)=>[(x,y,z)=>f(x,y,z)-t, (x,y,z)=>-t-f(x,y,z)];
+const FIELDS = {
+  gyroid:   m=>sheet(gyr, 0.32*m),
+  schwarzP: m=>[(x,y,z)=>spP(x,y,z)-(m-1)*1.6],
+  tpmsD:    m=>sheet(dia, 0.30*m),
+};
+
+const TYPES = {
+  sc:      { name:'Simple cubic',     short:'SC',      color:'#e8b04b', kind:'strut' },
+  bcc:     { name:'BCC',              short:'BCC',     color:'#4aa3e0', kind:'strut' },
+  bccz:    { name:'BCCZ',             short:'BCCZ',    color:'#9b7be6', kind:'strut' },
+  fcc:     { name:'FCC',              short:'FCC',     color:'#6fcf86', kind:'strut' },
+  octet:   { name:'Octet truss',      short:'Octet',   color:'#e3684b', kind:'strut' },
+  diamond: { name:'Diamond (strut)',  short:'Diamond', color:'#d9d24a', kind:'strut' },
+  gyroid:  { name:'Gyroid (sheet)',   short:'Gyroid',  color:'#43d6c0', kind:'tpms'  },
+  schwarzP:{ name:'Schwarz-P (solid)',short:'Schwarz-P',color:'#e04f9e', kind:'tpms' },
+  tpmsD:   { name:'Diamond TPMS (sheet)', short:'D-TPMS', color:'#8fd14a', kind:'tpms' },
+  void:    { name:'Void (empty)',     short:'Void',    color:'#5b6575', kind:'void'  },
+};
+const ORDER = Object.keys(TYPES);
+
+function strutGeometry(pairs, r){
+  const geos=[], nodes=new Map(), up=V(0,1,0);
+  for (const [a,b] of pairs){
+    const dir=b.clone().sub(a), len=dir.length();
+    const g=new THREE.CylinderGeometry(r,r,len,10,1,true);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, dir.normalize()));
+    const m=a.clone().add(b).multiplyScalar(.5); g.translate(m.x,m.y,m.z); geos.push(g);
+    for (const n of [a,b]) nodes.set(`${n.x.toFixed(3)},${n.y.toFixed(3)},${n.z.toFixed(3)}`, n);
+  }
+  for (const n of nodes.values()){ const s=new THREE.SphereGeometry(r*1.15,10,8); s.translate(n.x,n.y,n.z); geos.push(s); }
+  const merged = mergeGeometries(geos); geos.forEach(g=>g.dispose()); return merged;
+}
+
+// Marching tetrahedra isosurface over [-0.5,0.5]^3
+function isoGeometry(g, N){
+  const n=N+1, vals=new Float32Array(n*n*n), P=i=>-0.5+i/N, id=(i,j,k)=>i+n*(j+n*k);
+  for(let k=0;k<n;k++) for(let j=0;j<n;j++) for(let i=0;i<n;i++) vals[id(i,j,k)]=g(P(i),P(j),P(k));
+  const CO=[[0,0,0],[1,0,0],[1,1,0],[0,1,0],[0,0,1],[1,0,1],[1,1,1],[0,1,1]];
+  const TETS=[[0,5,1,6],[0,1,2,6],[0,2,3,6],[0,3,7,6],[0,7,4,6],[0,4,5,6]];
+  const pos=[], nor=[], cp=[], cv=[], e=1e-3;
+  const grad=(x,y,z)=>{ const gx=g(x+e,y,z)-g(x-e,y,z), gy=g(x,y+e,z)-g(x,y-e,z), gz=g(x,y,z+e)-g(x,y,z-e);
+    const l=Math.hypot(gx,gy,gz)||1; return [gx/l,gy/l,gz/l]; };
+  const lerp=(a,b)=>{ const t=cv[a]/(cv[a]-cv[b]); const A=cp[a],B=cp[b]; return [A[0]+t*(B[0]-A[0]),A[1]+t*(B[1]-A[1]),A[2]+t*(B[2]-A[2])]; };
+  // winding from topology: 'o' is a vector pointing from the solid side to the empty side
+  const tri=(p1,p2,p3,o)=>{
+    const n1=grad(...p1), n2=grad(...p2), n3=grad(...p3);
+    const ux=p2[0]-p1[0],uy=p2[1]-p1[1],uz=p2[2]-p1[2], vx=p3[0]-p1[0],vy=p3[1]-p1[1],vz=p3[2]-p1[2];
+    const cx=uy*vz-uz*vy, cy=uz*vx-ux*vz, cz=ux*vy-uy*vx;
+    if (cx*o[0]+cy*o[1]+cz*o[2] >= 0){ pos.push(...p1,...p2,...p3); nor.push(...n1,...n2,...n3); }
+    else                             { pos.push(...p1,...p3,...p2); nor.push(...n1,...n3,...n2); }
+  };
+  const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+  const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2];
+  for(let k=0;k<N;k++) for(let j=0;j<N;j++) for(let i=0;i<N;i++){
+    for(let c=0;c<8;c++){ const x=i+CO[c][0],y=j+CO[c][1],z=k+CO[c][2]; cp[c]=[P(x),P(y),P(z)]; cv[c]=vals[id(x,y,z)]; }
+    for (const T of TETS){
+      const ins=[], out=[]; for (const v of T) (cv[v]<0?ins:out).push(v);
+      if (ins.length===1){ const I=ins[0]; const q=[lerp(I,out[0]),lerp(I,out[1]),lerp(I,out[2])];
+        tri(q[0],q[1],q[2], sub(cp[out[0]],cp[I])); }
+      else if (ins.length===3){ const O=out[0]; const q=[lerp(O,ins[0]),lerp(O,ins[1]),lerp(O,ins[2])];
+        tri(q[0],q[1],q[2], sub(cp[O],cp[ins[0]])); }
+      else if (ins.length===2){ const [a,b]=ins,[c,d]=out;
+        const o=sub(mid(cp[c],cp[d]),mid(cp[a],cp[b]));
+        const q1=lerp(a,c),q2=lerp(a,d),q3=lerp(b,d),q4=lerp(b,c); tri(q1,q2,q3,o); tri(q1,q3,q4,o); }
+    }
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute('normal',   new THREE.Float32BufferAttribute(nor,3));
+  return geo;
+}
+
+let density = 1.0;
+const geoCache = new Map();
+function getGeometry(type){
+  const key = `${type}|${density.toFixed(2)}`;
+  if (geoCache.has(key)) return geoCache.get(key);
+  const T = TYPES[type]; let geo;
+  if (T.kind==='strut') geo = strutGeometry(STRUTS[type](), 0.045*density);
+  else if (T.kind==='tpms'){ const parts=FIELDS[type](density).map(g=>isoGeometry(g,22)); geo=mergeGeometries(parts); parts.forEach(p=>p.dispose()); }
+  else geo = new THREE.BufferGeometry();
+  geoCache.set(key, geo); return geo;
+}
+const materials = {};
+for (const k of ORDER) materials[k] = new THREE.MeshStandardMaterial({ color:TYPES[k].color, roughness:.45, metalness:.15, side:THREE.DoubleSide });
+
+/* =====================================================================
+   2. SCENE
+   ===================================================================== */
+const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.xr.enabled = true;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const BG = new THREE.Color(0x0b0e14); scene.background = BG;
+const camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.01, 100);
+camera.position.set(5.4, 4.4, 6.6);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x334455, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(3,5,4); scene.add(sun);
+const fill = new THREE.DirectionalLight(0x9fb8ff, .6); fill.position.set(-4,-2,-3); scene.add(fill);
+
+const cube = new THREE.Group(); scene.add(cube);
+const cubies = [], hitBoxes = [];
+const boxGeo = new THREE.BoxGeometry(1,1,1), edgeGeo = new THREE.EdgesGeometry(boxGeo);
+const hitMat = new THREE.MeshBasicMaterial({ colorWrite:false, depthWrite:false });
+
+let spacing = 1.0, spacingTarget = 1.0;      // centre-to-centre distance (cell = 1)
+
+for (let x=-1;x<=1;x++) for (let y=-1;y<=1;y++) for (let z=-1;z<=1;z++){
+  const c = new THREE.Group();
+  c.userData = { coord:V(x,y,z), home:V(x,y,z), type:'bcc' };
+  const mesh = new THREE.Mesh(getGeometry('bcc'), materials.bcc);
+  const wire = new THREE.LineSegments(edgeGeo, new THREE.LineBasicMaterial({ color:0xffffff, transparent:true, opacity:.18 }));
+  const hit  = new THREE.Mesh(boxGeo, hitMat); hit.userData.cubie = c;
+  c.add(mesh, wire, hit); c.userData.mesh=mesh; c.userData.wire=wire;
+  c.position.set(x,y,z); cube.add(c); cubies.push(c); hitBoxes.push(hit);
+}
+
+function setType(c, type){
+  c.userData.type = type;
+  const m = c.userData.mesh; m.geometry = getGeometry(type); m.material = materials[type]; m.visible = type!=='void';
+  updateStats();
+}
+function rebuildAll(){ cubies.forEach(c=>setType(c, c.userData.type)); }
+const findCubie = (co)=>cubies.find(c=>c.userData.coord.equals(co));
+
+/* =====================================================================
+   3. RUBIK MECHANICS
+   ===================================================================== */
+const AX = { x:V(1,0,0), y:V(0,1,0), z:V(0,0,1) };
+const queue = []; let anim = null; const history = [];
+function enqueue(m, record=true, speed=1){ queue.push({ ...m, record, dur:0.3/speed }); }
+const inverse = m=>({ axis:m.axis, layer:m.layer, dir:-m.dir });
+
+function snap(c){
+  c.position.divideScalar(spacing).round();
+  c.userData.coord.copy(c.position);
+  c.position.multiplyScalar(spacing);
+  const M=new THREE.Matrix4().makeRotationFromQuaternion(c.quaternion), e=M.elements;
+  for (const i of [0,1,2,4,5,6,8,9,10]) e[i]=Math.round(e[i]);
+  c.quaternion.setFromRotationMatrix(M);
+}
+function stepAnim(dt){
+  if (!anim){
+    if (!queue.length) return;
+    const m = queue.shift(), pivot = new THREE.Object3D(); cube.add(pivot);
+    cube.updateMatrixWorld(true);
+    for (const c of cubies) if (c.userData.coord[m.axis]===m.layer) pivot.attach(c);
+    anim = { m, pivot, t:0 };
+  }
+  anim.t += dt/anim.m.dur;
+  const t = Math.min(1, anim.t), e = t<.5 ? 2*t*t : 1-Math.pow(-2*t+2,2)/2;
+  anim.pivot.quaternion.setFromAxisAngle(AX[anim.m.axis], anim.m.dir*Math.PI/2*e);
+  if (t>=1){
+    cube.updateMatrixWorld(true);
+    for (const c of [...anim.pivot.children]){ cube.attach(c); snap(c); }
+    cube.remove(anim.pivot);
+    if (anim.m.record) history.push(anim.m);
+    anim = null;
+  }
+}
+// Decide a twist from a face normal n and a drag vector d (both in cube-local units)
+function twistFrom(n, d, coord){
+  const dd = d.clone().sub(n.clone().multiplyScalar(d.dot(n)));
+  const ax = ['x','y','z'].reduce((a,b)=>Math.abs(dd[a])>=Math.abs(dd[b])?a:b);
+  const du = V(0,0,0); du[ax] = Math.sign(dd[ax]);
+  const r = n.clone().cross(du);
+  const axis = ['x','y','z'].find(a=>Math.abs(r[a])>.5); if (!axis) return;
+  enqueue({ axis, layer:Math.round(coord[axis]), dir:Math.sign(r[axis]) });
+}
+function shuffle(n=20){
+  let last=null;
+  for (let i=0;i<n;i++){
+    let m; do { m={ axis:'xyz'[Math.floor(Math.random()*3)], layer:Math.floor(Math.random()*3)-1, dir:Math.random()<.5?1:-1 }; }
+    while (last && m.axis===last.axis && m.layer===last.layer && m.dir===-last.dir);
+    enqueue(m, true, 2.6); last=m;
+  }
+}
+function undo(){ if (history.length) enqueue(inverse(history.pop()), false, 1.4); }
+function solve(){ while (history.length) enqueue(inverse(history.pop()), false, 2.6); }
+function reset(){
+  queue.length=0; if (anim){ cube.updateMatrixWorld(true); for (const c of [...anim.pivot.children]) cube.attach(c); cube.remove(anim.pivot); anim=null; }
+  history.length=0;
+  for (const c of cubies){ c.userData.coord.copy(c.userData.home); c.position.copy(c.userData.home).multiplyScalar(spacing); c.quaternion.identity(); }
+}
+
+/* =====================================================================
+   4. PRESETS / STATS / EXPORT
+   ===================================================================== */
+let tool = 'twist', paintType = 'gyroid';
+function applyPreset(name){
+  for (const c of cubies){
+    const {x,y,z} = c.userData.coord, nOut = (x!==0)+(y!==0)+(z!==0);
+    let t;
+    switch(name){
+      case 'graded':    t = y===-1?'octet': y===0?'bcc':'sc'; break;
+      case 'coreshell': t = nOut===0?'gyroid':'octet'; break;
+      case 'checker':   t = ((x+y+z)%2+2)%2 ? 'bcc':'gyroid'; break;
+      case 'sandwich':  t = y===0?'bcc':'tpmsD'; break;
+      case 'uniform':   t = paintType; break;
+      default:          t = ORDER[Math.floor(Math.random()*(ORDER.length-1))];
+    }
+    setType(c, t);
+  }
+}
+function updateStats(){
+  const cnt={}; for (const c of cubies) cnt[c.userData.type]=(cnt[c.userData.type]||0)+1;
+  const el=document.getElementById('stats'); if (!el) return;
+  el.innerHTML = ORDER.filter(k=>cnt[k]).map(k=>`<div class="kv"><span><span class="sw" style="display:inline-block;background:${TYPES[k].color};vertical-align:-1px"></span> ${TYPES[k].name}</span><span>${cnt[k]}</span></div>`).join('');
+}
+function download(blob, name){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); }
+function exportSTL(){
+  const mm = parseFloat(document.getElementById('cellmm').value)||10;
+  const g = new THREE.Group(); g.scale.setScalar(mm);
+  for (const c of cubies){ if (c.userData.type==='void') continue;
+    const m=new THREE.Mesh(c.userData.mesh.geometry); m.position.copy(c.userData.coord); m.quaternion.copy(c.quaternion); g.add(m); }
+  g.updateMatrixWorld(true);
+  download(new Blob([new STLExporter().parse(g,{binary:true})],{type:'application/octet-stream'}), `lattice_rubik_${mm}mm.stl`);
+}
+function exportJSON(){
+  const mm = parseFloat(document.getElementById('cellmm').value)||10;
+  const cells = cubies.map(c=>({ i:c.userData.coord.x+1, j:c.userData.coord.y+1, k:c.userData.coord.z+1,
+    type:c.userData.type, name:TYPES[c.userData.type].name, quaternion_xyzw:c.quaternion.toArray().map(v=>+v.toFixed(4)) }))
+    .sort((a,b)=>a.k-b.k||a.j-b.j||a.i-b.i);
+  download(new Blob([JSON.stringify({ grid:[3,3,3], cell_size_mm:mm, relative_density:density, note:'y is vertical; i,j,k = x,y,z index 0..2', cells },null,2)],{type:'application/json'}), 'lattice_rubik_layout.json');
+}
+
+/* =====================================================================
+   5. DESKTOP UI + MOUSE INTERACTION
+   ===================================================================== */
+const typeGrid = document.getElementById('typeGrid');
+const typeBtns = {};
+for (const k of ORDER){
+  const b=document.createElement('button'); b.className='tbtn';
+  b.innerHTML=`<span class="sw" style="background:${TYPES[k].color}"></span>${TYPES[k].name}`;
+  b.onclick=()=>setTool(k); typeGrid.appendChild(b); typeBtns[k]=b;
+}
+function setTool(t){
+  tool = t; if (t!=='twist') paintType = t;
+  document.getElementById('toolTwist').classList.toggle('on', t==='twist');
+  for (const k of ORDER) typeBtns[k].classList.toggle('on', k===t);
+  refreshPalette();
+}
+document.getElementById('toolTwist').onclick=()=>setTool('twist');
+document.getElementById('applyPreset').onclick=()=>applyPreset(document.getElementById('preset').value);
+document.getElementById('shuffle').onclick=()=>shuffle();
+document.getElementById('undo').onclick=undo;
+document.getElementById('solve').onclick=solve;
+document.getElementById('reset').onclick=reset;
+document.getElementById('explode').oninput=e=>{ spacingTarget=1+ +e.target.value; document.getElementById('explodeV').textContent=(+e.target.value).toFixed(2); };
+document.getElementById('thick').onchange=e=>{ density=+e.target.value; rebuildAll(); };
+document.getElementById('thick').oninput=e=>{ document.getElementById('thickV').textContent=(+e.target.value).toFixed(2); };
+document.getElementById('expSTL').onclick=exportSTL;
+document.getElementById('expJSON').onclick=exportJSON;
+document.getElementById('toggleHelp').onclick=()=>{ const h=document.getElementById('help'); h.style.display = h.style.display==='none'?'block':'none'; };
+
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+let drag = null, controls = null;
+const canvas = renderer.domElement;
+function setNDC(e){ ndc.set(e.clientX/innerWidth*2-1, -(e.clientY/innerHeight)*2+1); ray.setFromCamera(ndc, camera); }
+// registered BEFORE OrbitControls so we can disable orbit when a cell is hit
+canvas.addEventListener('pointerdown', e=>{
+  if (renderer.xr.isPresenting) return;
+  setNDC(e); const hit = ray.intersectObjects(hitBoxes,false)[0]; if (!hit) return;
+  controls.enabled = false;
+  const c = hit.object.userData.cubie;
+  if (tool!=='twist'){ setType(c, tool); drag={ paint:true }; return; }
+  const n = hit.face.normal.clone().applyQuaternion(c.quaternion).round();
+  const wn = n.clone().transformDirection(cube.matrixWorld);
+  drag = { c, n, plane:new THREE.Plane().setFromNormalAndCoplanarPoint(wn, hit.point), p0:cube.worldToLocal(hit.point.clone()), done:false };
+});
+canvas.addEventListener('pointermove', e=>{
+  if (!drag || drag.paint || drag.done) return;
+  setNDC(e); const w = new THREE.Vector3(); if (!ray.ray.intersectPlane(drag.plane, w)) return;
+  const d = cube.worldToLocal(w).sub(drag.p0);
+  if (d.length() > 0.35*spacing){ twistFrom(drag.n, d, drag.c.userData.coord); drag.done=true; }
+});
+addEventListener('pointerup', ()=>{ drag=null; if (controls) controls.enabled = !renderer.xr.isPresenting; });
+controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.minDistance = 3; controls.maxDistance = 20;
+
+/* =====================================================================
+   6. WEBXR (Meta Quest passthrough AR, hand tracking + controllers)
+   ===================================================================== */
+// Two entry buttons: full immersive VR (virtual studio) or passthrough AR
+let xrMode = null;
+const xrBar = document.createElement('div');
+xrBar.style.cssText='position:absolute;bottom:22px;left:50%;transform:translateX(-50%);display:flex;gap:10px;z-index:9';
+document.body.appendChild(xrBar);
+function xrButton(mode, label){
+  const b=document.createElement('button'); b.textContent=label+' (checking…)'; b.disabled=true;
+  b.style.cssText='padding:12px 18px;font:600 13px system-ui;letter-spacing:.06em;border-radius:10px;border:1px solid #d6964f;background:rgba(20,24,32,.9);color:#e8e6df;cursor:pointer;opacity:.5';
+  xrBar.appendChild(b);
+  const ok=()=>{ b.textContent=label; b.disabled=false; b.style.opacity=1; };
+  if (navigator.xr) navigator.xr.isSessionSupported(mode).then(s=>s?ok():(b.textContent=label+' – not supported')).catch(()=>b.textContent=label+' – blocked');
+  else b.textContent=label+' – no WebXR';
+  b.onclick=async()=>{
+    if (renderer.xr.isPresenting){ renderer.xr.getSession().end(); return; }
+    try{
+      const session=await navigator.xr.requestSession(mode,{ optionalFeatures:['local-floor','hand-tracking'] });
+      xrMode=mode; renderer.xr.setReferenceSpaceType('local-floor'); await renderer.xr.setSession(session);
+    }catch(e){ alert('Could not start '+label+': '+e.message); }
+  };
+  return b;
+}
+xrButton('immersive-vr','ENTER VR');
+xrButton('immersive-ar','START AR');
+
+// Virtual studio shown only in immersive VR
+const vrEnv = new THREE.Group(); vrEnv.visible=false; scene.add(vrEnv);
+{
+  const sky=new THREE.Mesh(new THREE.SphereGeometry(30,48,24), new THREE.ShaderMaterial({ side:THREE.BackSide, depthWrite:false,
+    vertexShader:'varying vec3 v; void main(){ v=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader:'varying vec3 v; void main(){ float h=v.y*.5+.5; gl_FragColor=vec4(mix(vec3(.035,.04,.055),vec3(.16,.19,.25),pow(h,1.6)),1.); }' }));
+  vrEnv.add(sky);
+  const floor=new THREE.Mesh(new THREE.CircleGeometry(6,64), new THREE.MeshStandardMaterial({ color:0x151a22, roughness:.9 }));
+  floor.rotation.x=-Math.PI/2; vrEnv.add(floor);
+  const grid=new THREE.PolarGridHelper(6,16,12,64,0x3a4658,0x232c3a); grid.position.y=.002; vrEnv.add(grid);
+  const ped=new THREE.Mesh(new THREE.CylinderGeometry(.22,.26,1,48), new THREE.MeshStandardMaterial({ color:0x202734, roughness:.6, metalness:.2 }));
+  ped.name='pedestal'; vrEnv.add(ped);
+}
+
+// WebXR is blocked inside embedded previews (iframes) and on plain-http LAN addresses
+(function xrNotice(){
+  let msg = null;
+  const framed = (()=>{ try { return window.self !== window.top; } catch(e){ return true; } })();
+  if (framed) msg = 'AR is blocked because this page is shown inside a preview frame. Open the file directly in its own browser tab (Quest Browser), not inside a viewer.';
+  else if (!window.isSecureContext) msg = 'WebXR needs HTTPS or localhost. Host the file on an https site (e.g. GitHub Pages / Netlify Drop) or use adb reverse + http://localhost.';
+  else if (!('xr' in navigator)) msg = 'This browser has no WebXR. On the headset, open the page in the Meta Quest Browser.';
+  if (!msg) return;
+  const d = document.createElement('div');
+  d.style.cssText = 'position:absolute;left:50%;bottom:86px;transform:translateX(-50%);max-width:520px;background:rgba(120,40,30,.92);border:1px solid #d6964f;color:#fff;padding:10px 14px;border-radius:10px;font-size:12.5px;line-height:1.4;text-align:center;z-index:10';
+  d.textContent = msg;
+  document.body.appendChild(d);
+})();
+
+// Floating palette (world-anchored)
+const palette = new THREE.Group(); palette.visible=false; scene.add(palette);
+const tiles = [];
+function makeTile(label, color, action, key){
+  const cv=document.createElement('canvas'); cv.width=cv.height=128;
+  const tex=new THREE.CanvasTexture(cv); tex.colorSpace=THREE.SRGBColorSpace;
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(.05,.05), new THREE.MeshBasicMaterial({ map:tex, transparent:true }));
+  mesh.userData={ cv, tex, label, color, action, key, flash:0 }; tiles.push(mesh); palette.add(mesh);
+}
+function drawTile(t){
+  const { cv, tex, label, color, key, flash } = t.userData, g=cv.getContext('2d');
+  const sel = key && key===tool;
+  g.clearRect(0,0,128,128);
+  g.fillStyle = flash>0 ? 'rgba(214,150,79,.85)' : 'rgba(16,20,28,.88)';
+  g.beginPath(); g.roundRect(4,4,120,120,18); g.fill();
+  g.lineWidth = sel?8:2; g.strokeStyle = sel?'#d6964f':'#3a4658'; g.stroke();
+  if (color){ g.fillStyle=color; g.beginPath(); g.arc(64,50,24,0,TAU); g.fill(); }
+  g.fillStyle='#e8e6df'; g.font=`600 ${label.length>8?19:23}px system-ui,sans-serif`; g.textAlign='center';
+  g.fillText(label, 64, color?102:72);
+  tex.needsUpdate=true;
+}
+for (const k of ORDER) makeTile(TYPES[k].short, TYPES[k].color, ()=>setTool(k), k);
+makeTile('Twist', null, ()=>setTool('twist'), 'twist');
+makeTile('Shuffle', null, ()=>shuffle());
+makeTile('Undo', null, undo);
+makeTile('Solve', null, solve);
+makeTile('Explode', null, ()=>{ spacingTarget = spacingTarget>1.2?1:1.7; });
+tiles.forEach((t,i)=>{ t.position.set((i%3-1)*.058, -(Math.floor(i/3)-2)*.058, 0); });
+function refreshPalette(){ tiles.forEach(drawTile); }
+refreshPalette();
+
+const handFactory = new XRHandModelFactory();
+const tmpA=new THREE.Vector3(), tmpB=new THREE.Vector3(), ONE=V(1,1,1);
+const inputs = [0,1].map(i=>{
+  const ctrl=renderer.xr.getController(i), grip=renderer.xr.getControllerGrip(i), hand=renderer.xr.getHand(i);
+  scene.add(ctrl, grip, hand);
+  hand.add(handFactory.createHandModel(hand,'spheres'));
+  grip.add(new THREE.Mesh(new THREE.SphereGeometry(.012,12,8), new THREE.MeshBasicMaterial({ color:0xd6964f })));
+  const st={ i, ctrl, grip, hand, source:null, pressed:false, was:false, mode:null, point:new THREE.Vector3(), quat:new THREE.Quaternion(), valid:false };
+  ctrl.addEventListener('connected', e=>{ st.source=e.data; });
+  ctrl.addEventListener('disconnected', ()=>{ st.source=null; st.pressed=false; });
+  ctrl.addEventListener('selectstart', ()=>{ st.pressed=true; });
+  ctrl.addEventListener('selectend', ()=>{ st.pressed=false; });
+  return st;
+});
+function readPose(st){
+  if (!st.source) return false;
+  if (st.source.hand){
+    const it=st.hand.joints['index-finger-tip'], tt=st.hand.joints['thumb-tip'], w=st.hand.joints['wrist'];
+    if (!it||!tt||!w||!it.visible) return false;
+    it.getWorldPosition(tmpA); tt.getWorldPosition(tmpB);
+    st.point.copy(tmpA).add(tmpB).multiplyScalar(.5); w.getWorldQuaternion(st.quat); return true;
+  }
+  st.grip.getWorldPosition(st.point); st.grip.getWorldQuaternion(st.quat); return true;
+}
+const handMatrix = st=>new THREE.Matrix4().compose(st.point, st.quat, ONE);
+function beginGrab(st){ cube.updateMatrix(); st.mode='grab'; st.offset = handMatrix(st).invert().multiply(cube.matrix); }
+let two = null;
+function localInfo(pw){
+  const p = cube.worldToLocal(pw.clone()), ext = spacing+.5;
+  return { p, m:Math.max(Math.abs(p.x),Math.abs(p.y),Math.abs(p.z)), ext,
+           coord: V(...['x','y','z'].map(a=>THREE.MathUtils.clamp(Math.round(p[a]/spacing),-1,1))) };
+}
+function onPress(st){
+  if (palette.visible){
+    let best=null, bd=.035;
+    for (const t of tiles){ const d=t.getWorldPosition(tmpA).distanceTo(st.point); if (d<bd){ bd=d; best=t; } }
+    if (best){ best.userData.action(); best.userData.flash=.25; refreshPalette(); st.mode='none'; return; }
+  }
+  const L = localInfo(st.point);
+  if (L.m <= L.ext){
+    if (tool==='twist'){
+      const ax=['x','y','z'].reduce((a,b)=>Math.abs(L.p[a])>=Math.abs(L.p[b])?a:b);
+      const n=V(0,0,0); n[ax]=Math.sign(L.p[ax])||1;
+      st.mode='twist'; st.tw={ p0:L.p.clone(), n, coord:L.coord, done:false };
+    } else { const c=findCubie(L.coord); if (c) setType(c, tool); st.mode='none'; }
+    return;
+  }
+  if (L.m <= L.ext+.9){
+    const o = inputs[1-st.i];
+    if (o.mode==='grab' && o.valid){
+      st.mode=o.mode='two';
+      const mid=st.point.clone().add(o.point).multiplyScalar(.5);
+      two={ d0:st.point.distanceTo(o.point), s0:cube.scale.x, mid0:mid, pos0:cube.position.clone() };
+    } else beginGrab(st);
+    return;
+  }
+  st.mode='none';
+}
+function onHold(st){
+  if (st.mode==='twist' && !st.tw.done){
+    const d = cube.worldToLocal(st.point.clone()).sub(st.tw.p0);
+    const tang = d.clone().sub(st.tw.n.clone().multiplyScalar(d.dot(st.tw.n)));
+    if (tang.length() > .45*spacing){ twistFrom(st.tw.n, d, st.tw.coord); st.tw.done=true; }
+  } else if (st.mode==='grab'){
+    handMatrix(st).multiply(st.offset).decompose(cube.position, cube.quaternion, cube.scale);
+  }
+}
+function onRelease(st){
+  if (st.mode==='two'){ const o=inputs[1-st.i]; two=null; if (o.pressed && o.valid) beginGrab(o); else o.mode=null; }
+  st.mode=null;
+}
+function updateTwo(){
+  const [a,b]=inputs; if (!two || !a.valid || !b.valid) return;
+  const d=a.point.distanceTo(b.point), mid=a.point.clone().add(b.point).multiplyScalar(.5);
+  const s=THREE.MathUtils.clamp(two.s0*d/two.d0, .015, .35), k=s/two.s0;
+  cube.scale.setScalar(s);
+  cube.position.copy(mid).add(two.pos0.clone().sub(two.mid0).multiplyScalar(k));
+}
+
+let needPlace=false;
+renderer.xr.addEventListener('sessionstart', ()=>{ const vr=xrMode==='immersive-vr'; scene.background=vr?BG:null; vrEnv.visible=vr; needPlace=true; controls.enabled=false; palette.visible=true; xrBar.querySelectorAll('button').forEach(b=>b.dataset.l=b.textContent); });
+renderer.xr.addEventListener('sessionend', ()=>{
+  scene.background=BG; palette.visible=false; vrEnv.visible=false; xrMode=null; controls.enabled=true;
+  cube.position.set(0,0,0); cube.quaternion.identity(); cube.scale.setScalar(1);
+});
+function placeInFront(){
+  const xrCam=renderer.xr.getCamera(), cp=new THREE.Vector3(), fd=new THREE.Vector3();
+  xrCam.getWorldPosition(cp); if (cp.lengthSq()<1e-6) return false;
+  xrCam.getWorldDirection(fd); fd.y=0; if (fd.lengthSq()<1e-6) fd.set(0,0,-1); fd.normalize();
+  const right=V(-fd.z,0,fd.x);
+  cube.scale.setScalar(.06);
+  cube.position.copy(cp).addScaledVector(fd,.45); cube.position.y = cp.y-.18;
+  cube.quaternion.setFromEuler(new THREE.Euler(.45, Math.atan2(-fd.x,-fd.z)+Math.PI/5, 0, 'YXZ'));
+  palette.position.copy(cube.position).addScaledVector(right,-.27); palette.position.y=cp.y-.15;
+  palette.lookAt(cp.x, palette.position.y, cp.z);
+  const ped=vrEnv.getObjectByName('pedestal'); const top=cube.position.y-.16;
+  ped.scale.y=Math.max(.05,top); ped.position.set(cube.position.x, Math.max(.05,top)/2, cube.position.z);
+  return true;
+}
+
+/* =====================================================================
+   7. LOOP
+   ===================================================================== */
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(()=>{
+  const dt = Math.min(clock.getDelta(), .05);
+  // explode (only when no twist is running, so snapping stays exact)
+  if (!anim && !queue.length && Math.abs(spacing-spacingTarget)>1e-4){
+    spacing += (spacingTarget-spacing)*Math.min(1, dt*10);
+    if (Math.abs(spacing-spacingTarget)<1e-3) spacing=spacingTarget;
+    for (const c of cubies) c.position.copy(c.userData.coord).multiplyScalar(spacing);
+  }
+  stepAnim(dt);
+
+  if (renderer.xr.isPresenting){
+    if (needPlace && placeInFront()) needPlace=false;
+    for (const st of inputs) st.valid = readPose(st);
+    for (const st of inputs){
+      if (st.pressed && !st.was){ if (st.valid) onPress(st); else continue; }
+      else if (!st.pressed && st.was) onRelease(st);
+      else if (st.pressed && st.valid) onHold(st);
+      st.was = st.pressed;
+    }
+    updateTwo();
+    // highlight cell under each pinch point
+    for (const c of cubies){ c.userData.wire.material.opacity=.18; c.userData.wire.material.color.set(0xffffff); }
+    for (const st of inputs){ if (!st.valid) continue; const L=localInfo(st.point);
+      if (L.m<=L.ext){ const c=findCubie(L.coord); if (c){ c.userData.wire.material.opacity=.95; c.userData.wire.material.color.set(0xd6964f); } } }
+    let dirty=false; for (const t of tiles) if (t.userData.flash>0){ t.userData.flash-=dt; if (t.userData.flash<=0) dirty=true; }
+    if (dirty) refreshPalette();
+  } else controls.update();
+
+  renderer.render(scene, camera);
+});
+
+addEventListener('resize', ()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+
+applyPreset('graded');
+setTool('twist');
+</script>
+</body>
+</html>

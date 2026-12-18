@@ -1,0 +1,336 @@
+{
+ "grid": [
+  3,
+  3,
+  3
+ ],
+ "cell_size_mm": 10,
+ "relative_density": 1.0,
+ "note": "y is vertical; i,j,k = x,y,z index 0..2",
+ "cells": [
+  {
+   "i": 0,
+   "j": 0,
+   "k": 0,
+   "type": "octet",
+   "quaternion_xyzw": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "i": 1,
+   "j": 0,
+   "k": 0,
+   "type": "fcc",
+   "quaternion_xyzw": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "i": 2,
+   "j": 0,
+   "k": 0,
+   "type": "octet",
+   "quaternion_xyzw": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "i": 0,
+   "j": 1,
+   "k": 0,
+   "type": "bccz",
+   "quaternion_xyzw": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "i": 1,
+   "j": 1,
+   "k": 0,
+   "type": "bcc",
+   "quaternion_xyzw": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "i": 2,
+   "j": 1,
+   "k": 0,
+   "type": "bccz",
+   "quaternion_xyzw": [
+    0,
+    0,
+    0.7071,
+    0.7071
+   ]
+  },
+  {
+   "i": 0,
+   "j": 2,
+   "k": 0,
+   "type": "tpmsD",
+   "quaternion_xyzw": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "i": 1,
+   "j": 2,
+   "k": 0,
+   "type": "gyroid",
+   "quaternion_xyzw": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "i": 2,
+   "j": 2,
+   "k": 0,
+   "type": "tpmsD",
+   "quaternion_xyzw": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "i": 0,
+   "j": 0,
+   "k": 1,
+   "type": "fcc",
+   "quaternion_xyzw": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "i": 1,
+   "j": 0,
+   "k": 1,
+   "type": "octet",
+   "quaternion_xyzw": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "i": 2,
+   "j": 0,
+   "k": 1,
+   "type": "fcc",
+   "quaternion_xyzw": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "i": 0,
+   "j": 1,
+   "k": 1,
+   "type": "bcc",
+   "quaternion_xyzw": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "i": 1,
+   "j": 1,
+   "k": 1,
+   "type": "gyroid",
+   "quaternion_xyzw": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "i": 2,
+   "j": 1,
+   "k": 1,
+   "type": "bcc",
+   "quaternion_xyzw": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "i": 0,
+   "j": 2,
+   "k": 1,
+   "type": "gyroid",
+   "quaternion_xyzw": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "i": 1,
+   "j": 2,
+   "k": 1,
+   "type": "tpmsD",
+   "quaternion_xyzw": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "i": 2,
+   "j": 2,
+   "k": 1,
+   "type": "gyroid",
+   "quaternion_xyzw": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "i": 0,
+   "j": 0,
+   "k": 2,
+   "type": "octet",
+   "quaternion_xyzw": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "i": 1,
+   "j": 0,
+   "k": 2,
+   "type": "fcc",
+   "quaternion_xyzw": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "i": 2,
+   "j": 0,
+   "k": 2,
+   "type": "octet",
+   "quaternion_xyzw": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "i": 0,
+   "j": 1,
+   "k": 2,
+   "type": "bccz",
+   "quaternion_xyzw": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "i": 1,
+   "j": 1,
+   "k": 2,
+   "type": "bcc",
+   "quaternion_xyzw": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "i": 2,
+   "j": 1,
+   "k": 2,
+   "type": "bccz",
+   "quaternion_xyzw": [
+    0,
+    0,
+    0.7071,
+    0.7071
+   ]
+  },
+  {
+   "i": 0,
+   "j": 2,
+   "k": 2,
+   "type": "tpmsD",
+   "quaternion_xyzw": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "i": 1,
+   "j": 2,
+   "k": 2,
+   "type": "gyroid",
+   "quaternion_xyzw": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "i": 2,
+   "j": 2,
+   "k": 2,
+   "type": "tpmsD",
+   "quaternion_xyzw": [
+    0,
+    0,
+    0,
+    1
+   ]
+  }
+ ]
+}
